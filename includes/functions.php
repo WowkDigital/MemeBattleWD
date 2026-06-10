@@ -231,6 +231,41 @@ function renderMemeModal() {
     <script src="assets/js/modal.js"></script>
     <?php
 }
+
+/**
+ * Renderuje stopke WowkDigitalFooter
+ */
+function renderFooter() {
+    ?>
+    <script src="https://cdn.jsdelivr.net/gh/WowkDigital/WowkDigitalFooter@latest/wowk-digital-footer.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            WowkDigitalFooter.init({
+                siteName: 'Meme Battle Arena',
+                container: 'body',
+                brandName: 'Wowk Digital',
+                brandUrl: 'https://github.com/WowkDigital',
+                showHubLink: true,
+                hubUrl: 'https://wowkdigital.github.io/WD_HUB/'
+            });
+            
+            // Dodaj link do Panelu Admina pod stopką
+            const wowkFooter = document.querySelector('.wowk-footer');
+            if (wowkFooter) {
+                const adminDiv = document.createElement('div');
+                adminDiv.style.marginTop = '10px';
+                adminDiv.innerHTML = '<a href="admin.php" class="admin-login-link" style="opacity: 0.6; text-decoration: none; font-size: 0.8rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px; transition: opacity 0.2s;"><i class="fas fa-lock"></i> Panel Admina</a>';
+                
+                const adminLink = adminDiv.querySelector('a');
+                adminLink.addEventListener('mouseenter', () => adminLink.style.opacity = '1');
+                adminLink.addEventListener('mouseleave', () => adminLink.style.opacity = '0.6');
+                
+                wowkFooter.appendChild(adminDiv);
+            }
+        });
+    </script>
+    <?php
+}
 /**
  * Pobiera tagi dla danego mema i ich liczniki
  */

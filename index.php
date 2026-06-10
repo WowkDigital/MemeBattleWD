@@ -281,11 +281,7 @@ if (isset($_SESSION['last_vote'])) {
         <?php endif; ?>
     </main>
 
-    <footer>
-        &copy; <?php echo date('Y'); ?> Meme Battle Elo System. Powered by PHP & SQLite.
-        <br>
-        <a href="admin.php" class="admin-login-link"><i class="fas fa-lock"></i> Panel Admina</a>
-    </footer>
+    <?php renderFooter(); ?>
 
     <?php renderMemeModal(); ?>
 

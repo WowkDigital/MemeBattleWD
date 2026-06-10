@@ -75,11 +75,7 @@ $memes = getLeaderboard($db);
         </div>
     </main>
 
-    <footer>
-        &copy; <?php echo date('Y'); ?> Meme Battle Elo System.
-        <br>
-        <a href="admin.php" class="admin-login-link"><i class="fas fa-lock"></i> Panel Admina</a>
-    </footer>
+    <?php renderFooter(); ?>
     
     <?php renderMemeModal(); ?>
     <script src="assets/js/mobile-menu.js"></script>

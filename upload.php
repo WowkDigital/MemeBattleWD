@@ -192,11 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['meme_image'])) {
         <?php endif; ?>
     </main>
 
-    <footer>
-        &copy; <?php echo date('Y'); ?> Meme Battle Elo System.
-        <br>
-        <a href="admin.php" class="admin-login-link"><i class="fas fa-lock"></i> Panel Admina</a>
-    </footer>
+    <?php renderFooter(); ?>
 
     <script src="assets/js/mobile-menu.js"></script>
     <script>

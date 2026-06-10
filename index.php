@@ -6,8 +6,18 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Generowanie tokenu CSRF jeśli nie istnieje
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Admin Delete Handler in Voting View
 if (isset($_POST['delete_meme_id']) && isset($_SESSION['is_admin']) && $_SESSION['is_admin']) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        die("Błąd: Nieprawidłowy token CSRF.");
+    }
+
     $delId = (int)$_POST['delete_meme_id'];
     
     // Get filename
@@ -90,6 +100,7 @@ if (isset($_SESSION['last_vote'])) {
                 <div class="meme-card" onclick="handleVote(this, <?php echo $pair[0]['id']; ?>, <?php echo $pair[1]['id']; ?>)">
                     <?php if (isset($_SESSION['is_admin']) && $_SESSION['is_admin']): ?>
                         <form method="post" style="position: absolute; top: 10px; right: 10px; z-index: 100;" onclick="event.stopPropagation();">
+                           <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                            <input type="hidden" name="delete_meme_id" value="<?php echo $pair[0]['id']; ?>">
                            <button type="submit" onclick="return confirm('ADMIN: Usunąć trwale ten mem?');" style="background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s;">
                                <i class="fas fa-trash"></i>
@@ -123,6 +134,7 @@ if (isset($_SESSION['last_vote'])) {
                 <div class="meme-card" onclick="handleVote(this, <?php echo $pair[1]['id']; ?>, <?php echo $pair[0]['id']; ?>)">
                     <?php if (isset($_SESSION['is_admin']) && $_SESSION['is_admin']): ?>
                         <form method="post" style="position: absolute; top: 10px; right: 10px; z-index: 100;" onclick="event.stopPropagation();">
+                           <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                            <input type="hidden" name="delete_meme_id" value="<?php echo $pair[1]['id']; ?>">
                            <button type="submit" onclick="return confirm('ADMIN: Usunąć trwale ten mem?');" style="background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: transform 0.2s;">
                                <i class="fas fa-trash"></i>

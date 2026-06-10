@@ -2,15 +2,24 @@
 require_once 'includes/db.php';
 require_once 'includes/functions.php';
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-// Simple password protection
-$admin_password = "admin#"; // Change this! used for demo
+// Generowanie tokenu CSRF
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+// Wczytanie hasła z .env (wspiera getenv i $_ENV)
+$admin_password = getenv('ADMIN_PASSWORD') ?: ($_ENV['ADMIN_PASSWORD'] ?? 'admin#');
 $error = '';
 
 if (isset($_POST['login'])) {
     if ($_POST['password'] === $admin_password) {
         $_SESSION['is_admin'] = true;
+        // Regeneracja ID sesji po zalogowaniu chroni przed Session Fixation
+        session_regenerate_id(true);
     } else {
         $error = "Nieprawidłowe hasło!";
     }
@@ -24,6 +33,13 @@ if (isset($_GET['logout'])) {
 
 // Handle Delete
 if (isset($_POST['delete_id']) && isset($_SESSION['is_admin']) && $_SESSION['is_admin']) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        header('HTTP/1.1 403 Forbidden');
+        echo json_encode(['success' => false, 'message' => 'CSRF validation failed']);
+        exit;
+    }
+
     $id = (int)$_POST['delete_id'];
     $success = false;
     
@@ -59,6 +75,13 @@ if (isset($_POST['delete_id']) && isset($_SESSION['is_admin']) && $_SESSION['is_
 
 // Handle Approve
 if (isset($_POST['approve_id']) && isset($_SESSION['is_admin']) && $_SESSION['is_admin']) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        header('HTTP/1.1 403 Forbidden');
+        echo json_encode(['success' => false, 'message' => 'CSRF validation failed']);
+        exit;
+    }
+
     $id = (int)$_POST['approve_id'];
     $stmt = $db->prepare("UPDATE memes SET is_approved = 1 WHERE id = :id");
     $stmt->bindValue(':id', $id, SQLITE3_INTEGER);
@@ -93,6 +116,11 @@ if (isset($_GET['load_more']) && isset($_SESSION['is_admin']) && $_SESSION['is_a
 
 // Handle Reset App
 if (isset($_POST['reset_app']) && isset($_SESSION['is_admin'])) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        die('Błąd: Nieprawidłowy token CSRF.');
+    }
+
     if (defined('R2_ENABLED') && R2_ENABLED) {
         $res = $db->query("SELECT filename FROM memes");
         while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
@@ -113,10 +141,14 @@ if (isset($_POST['reset_app']) && isset($_SESSION['is_admin'])) {
 // Handle Upload ...
 $upload_message = '';
 if (isset($_POST['upload']) && isset($_SESSION['is_admin'])) {
-    if (isset($_FILES['meme_image'])) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        $upload_message = "Błąd: Nieprawidłowy token CSRF.";
+    } elseif (isset($_FILES['meme_image'])) {
         $files = $_FILES['meme_image'];
         $uploadedCount = 0;
         $fileCount = is_array($files['name']) ? count($files['name']) : 1;
+        $errors = [];
         
         for ($i = 0; $i < $fileCount; $i++) {
             $fileName = is_array($files['name']) ? $files['name'][$i] : $files['name'];
@@ -124,19 +156,29 @@ if (isset($_POST['upload']) && isset($_SESSION['is_admin'])) {
             $fileError = is_array($files['error']) ? $files['error'][$i] : $files['error'];
 
             if ($fileError === UPLOAD_ERR_OK) {
-                $ext = pathinfo($fileName, PATHINFO_EXTENSION);
+                // ===== BEZPIECZEŃSTWO: Server-side validation =====
+                $validation = validateUploadedImage($fileTmp, $fileName);
+                if (!$validation['success']) {
+                    $errors[] = htmlspecialchars($fileName) . ': ' . $validation['error'];
+                    continue;
+                }
+                $ext = $validation['ext'];
+                $mimeType = $validation['mime'];
+
+                // Oblicz hash i sprawdź duplikaty
+                $fileHash = hash_file('sha256', $fileTmp);
+                $duplicate = checkDuplicateByHash($db, $fileHash);
+                if ($duplicate) {
+                    $errors[] = "Plik '" . htmlspecialchars($fileName) . "' już istnieje w bazie (duplikat: " . htmlspecialchars($duplicate['filename']) . ")";
+                    continue;
+                }
+
                 $newFilename = uniqid('meme_') . '.' . $ext;
                 $destination = __DIR__ . '/meme/' . $newFilename;
                 
                 if (move_uploaded_file($fileTmp, $destination)) {
-                    $fileHash = hash_file('sha256', $destination);
                     $uploadedToStorage = true;
                     if (defined('R2_ENABLED') && R2_ENABLED) {
-                        $mimeType = 'image/jpeg';
-                        if (function_exists('mime_content_type')) {
-                            $detectedMime = mime_content_type($destination);
-                            if ($detectedMime) $mimeType = $detectedMime;
-                        }
                         $uploadedToStorage = r2_upload($newFilename, $destination, $mimeType);
                         if ($uploadedToStorage) {
                             unlink($destination); // Delete local file to save space
@@ -163,6 +205,9 @@ if (isset($_POST['upload']) && isset($_SESSION['is_admin'])) {
             }
         }
         $upload_message = "Przesłano $uploadedCount plików.";
+        if (!empty($errors)) {
+            $upload_message .= " Błędy: " . implode(', ', $errors);
+        }
     }
 }
 
@@ -304,6 +349,7 @@ if ($is_admin) {
                 <h2 class="section-title"><i class="fas fa-plus-circle"></i> Dodaj Nowe Memy</h2>
                 <?php if ($upload_message) echo "<p style='color:green; margin: 10px 0;'>$upload_message</p>"; ?>
                 <form method="post" enctype="multipart/form-data" class="upload-box" style="padding: 1.5rem; max-width: 100%; border-style: solid; border-width: 1px;">
+                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                     <input type="file" name="meme_image[]" multiple required accept="image/*">
                     <button type="submit" name="upload" class="btn">Wyślij i Zatwierdź</button>
                 </form>
@@ -369,6 +415,7 @@ if ($is_admin) {
                     <h3 style="color: var(--danger);"><i class="fas fa-radiation"></i> Strefa Krytyczna</h3>
                     <p style="margin: 1rem 0; opacity: 0.8;">Wyczyść całą bazę i pliki.</p>
                     <form method="post" onsubmit="return confirm('TEJ OPERACJI NIE MOŻNA COFNĄĆ! Kontynuować?');">
+                        <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                         <button type="submit" name="reset_app" class="btn" style="background: var(--danger);">Resetuj Wszystko</button>
                     </form>
                 </div>
@@ -382,6 +429,7 @@ if ($is_admin) {
         async function approveMeme(id) {
             const formData = new FormData();
             formData.append('approve_id', id);
+            formData.append('csrf_token', '<?php echo $_SESSION['csrf_token']; ?>');
             
             try {
                 const response = await fetch('admin.php?ajax=1', {
@@ -429,6 +477,7 @@ if ($is_admin) {
             
             const formData = new FormData();
             formData.append('delete_id', id);
+            formData.append('csrf_token', '<?php echo $_SESSION['csrf_token']; ?>');
             
             try {
                 const response = await fetch('admin.php?ajax=1', {

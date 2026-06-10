@@ -2,6 +2,17 @@
 require_once 'includes/db.php';
 require_once 'includes/functions.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$is_admin = isset($_SESSION['is_admin']) && $_SESSION['is_admin'];
+
+// Generowanie tokenu CSRF jeśli nie istnieje
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Override PHP upload limits (in case php.ini isn't being used)
 ini_set('upload_max_filesize', '50M');
 ini_set('post_max_size', '60M');
@@ -11,106 +22,107 @@ ini_set('max_execution_time', '300');
 $message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['meme_image'])) {
-    $files = $_FILES['meme_image'];
-    $uploadedCount = 0;
-    $errors = [];
+    if (!$is_admin) {
+        $message = '<div style="color: #ef4444; margin-bottom: 1rem;">Błąd: Przesyłanie plików jest dozwolone tylko dla zalogowanych administratorów.</div>';
+    } elseif (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        $message = '<div style="color: #ef4444; margin-bottom: 1rem;">Błąd: Nieprawidłowy token CSRF.</div>';
+    } else {
+        $files = $_FILES['meme_image'];
+        $uploadedCount = 0;
+        $errors = [];
 
-    // Normalize $_FILES structure for multiple files
-    $fileCount = is_array($files['name']) ? count($files['name']) : 1;
-    
-    for ($i = 0; $i < $fileCount; $i++) {
-        $fileName = is_array($files['name']) ? $files['name'][$i] : $files['name'];
-        $fileType = is_array($files['type']) ? $files['type'][$i] : $files['type'];
-        $fileTmp = is_array($files['tmp_name']) ? $files['tmp_name'][$i] : $files['tmp_name'];
-        $fileError = is_array($files['error']) ? $files['error'][$i] : $files['error'];
-
-        if ($fileError !== UPLOAD_ERR_OK) {
-            $errorMessages = [
-                UPLOAD_ERR_INI_SIZE => 'Plik przekracza limit upload_max_filesize w php.ini',
-                UPLOAD_ERR_FORM_SIZE => 'Plik przekracza limit MAX_FILE_SIZE w formularzu',
-                UPLOAD_ERR_PARTIAL => 'Plik został przesłany tylko częściowo',
-                UPLOAD_ERR_NO_FILE => 'Nie wybrano pliku',
-                UPLOAD_ERR_NO_TMP_DIR => 'Brak folderu tymczasowego na serwerze',
-                UPLOAD_ERR_CANT_WRITE => 'Nie można zapisać pliku na dysku',
-                UPLOAD_ERR_EXTENSION => 'Rozszerzenie PHP zablokowało upload'
-            ];
-            $errorMsg = isset($errorMessages[$fileError]) ? $errorMessages[$fileError] : 'Nieznany błąd (' . $fileError . ')';
-            $errors[] = htmlspecialchars($fileName) . ': ' . $errorMsg;
-            continue;
-        }
-
-
-        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-        if (!in_array($fileType, $allowedTypes)) {
-            $errors[] = "Niedozwolony format pliku: " . htmlspecialchars($fileName);
-            continue;
-        }
-
-        // ===== NOWE: Oblicz hash pliku i sprawdź duplikaty =====
-        $fileHash = hash_file('sha256', $fileTmp);
-        $duplicate = checkDuplicateByHash($db, $fileHash);
+        // Normalize $_FILES structure for multiple files
+        $fileCount = is_array($files['name']) ? count($files['name']) : 1;
         
-        if ($duplicate) {
-            $errors[] = "Plik '" . htmlspecialchars($fileName) . "' już istnieje w bazie (duplikat: " . htmlspecialchars($duplicate['filename']) . ")";
-            continue;
-        }
+        for ($i = 0; $i < $fileCount; $i++) {
+            $fileName = is_array($files['name']) ? $files['name'][$i] : $files['name'];
+            $fileTmp = is_array($files['tmp_name']) ? $files['tmp_name'][$i] : $files['tmp_name'];
+            $fileError = is_array($files['error']) ? $files['error'][$i] : $files['error'];
 
-        // Generate unique name
-        $ext = pathinfo($fileName, PATHINFO_EXTENSION);
-        $newFilename = uniqid('meme_') . '.' . $ext;
-        $destination = __DIR__ . '/meme/' . $newFilename;
-
-        if (move_uploaded_file($fileTmp, $destination)) {
-            $uploadedToStorage = true;
-            if (defined('R2_ENABLED') && R2_ENABLED) {
-                $mimeType = $fileType;
-                if (function_exists('mime_content_type')) {
-                    $detectedMime = mime_content_type($destination);
-                    if ($detectedMime) $mimeType = $detectedMime;
-                }
-                $uploadedToStorage = r2_upload($newFilename, $destination, $mimeType);
-                if ($uploadedToStorage) {
-                    unlink($destination); // Delete local file to save space
-                } else {
-                    $errors[] = "Nie udało się przesłać pliku '" . htmlspecialchars($fileName) . "' na Cloudflare R2.";
-                    unlink($destination);
-                    continue;
-                }
+            if ($fileError !== UPLOAD_ERR_OK) {
+                $errorMessages = [
+                    UPLOAD_ERR_INI_SIZE => 'Plik przekracza limit upload_max_filesize w php.ini',
+                    UPLOAD_ERR_FORM_SIZE => 'Plik przekracza limit MAX_FILE_SIZE w formularzu',
+                    UPLOAD_ERR_PARTIAL => 'Plik został przesłany tylko częściowo',
+                    UPLOAD_ERR_NO_FILE => 'Nie wybrano pliku',
+                    UPLOAD_ERR_NO_TMP_DIR => 'Brak folderu tymczasowego na serwerze',
+                    UPLOAD_ERR_CANT_WRITE => 'Nie można zapisać pliku na dysku',
+                    UPLOAD_ERR_EXTENSION => 'Rozszerzenie PHP zablokowało upload'
+                ];
+                $errorMsg = isset($errorMessages[$fileError]) ? $errorMessages[$fileError] : 'Nieznany błąd (' . $fileError . ')';
+                $errors[] = htmlspecialchars($fileName) . ': ' . $errorMsg;
+                continue;
             }
 
-            if ($uploadedToStorage) {
-                // Save to DB with IP
-                $stmt = $db->prepare("INSERT INTO memes (filename, file_hash, upload_ip) VALUES (:filename, :hash, :ip)");
-                $stmt->bindValue(':filename', $newFilename, SQLITE3_TEXT);
-                $stmt->bindValue(':hash', $fileHash, SQLITE3_TEXT);
-                $stmt->bindValue(':ip', $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', SQLITE3_TEXT);
-                if ($stmt->execute()) {
-                    $memeId = $db->lastInsertRowID();
+            // ===== BEZPIECZEŃSTWO: Server-side validation =====
+            $validation = validateUploadedImage($fileTmp, $fileName);
+            if (!$validation['success']) {
+                $errors[] = htmlspecialchars($fileName) . ': ' . $validation['error'];
+                continue;
+            }
+            $ext = $validation['ext'];
+            $fileType = $validation['mime'];
 
-                    // Initialize rating history
-                    updateRatingHistory($db, $memeId, 1200); // Początkowy rating = 1200
-                    
-                    $uploadedCount++;
-                } else {
-                    if (defined('R2_ENABLED') && R2_ENABLED) {
-                        r2_delete($newFilename);
+            // ===== Oblicz hash pliku i sprawdź duplikaty =====
+            $fileHash = hash_file('sha256', $fileTmp);
+            $duplicate = checkDuplicateByHash($db, $fileHash);
+            
+            if ($duplicate) {
+                $errors[] = "Plik '" . htmlspecialchars($fileName) . "' już istnieje w bazie (duplikat: " . htmlspecialchars($duplicate['filename']) . ")";
+                continue;
+            }
+
+            // Generate unique name using safe extension from server-side check
+            $newFilename = uniqid('meme_') . '.' . $ext;
+            $destination = __DIR__ . '/meme/' . $newFilename;
+
+            if (move_uploaded_file($fileTmp, $destination)) {
+                $uploadedToStorage = true;
+                if (defined('R2_ENABLED') && R2_ENABLED) {
+                    $mimeType = $fileType;
+                    $uploadedToStorage = r2_upload($newFilename, $destination, $mimeType);
+                    if ($uploadedToStorage) {
+                        unlink($destination); // Delete local file to save space
                     } else {
-                        unlink($destination); // Delete if DB failed
+                        $errors[] = "Nie udało się przesłać pliku '" . htmlspecialchars($fileName) . "' na Cloudflare R2.";
+                        unlink($destination);
+                        continue;
                     }
-                    $errors[] = "Błąd bazy danych dla pliku: " . htmlspecialchars($fileName);
                 }
+
+                if ($uploadedToStorage) {
+                    // Save to DB with IP (moderowany upload - automatycznie zatwierdzony ponieważ wgrywa zalogowany admin)
+                    $stmt = $db->prepare("INSERT INTO memes (filename, file_hash, upload_ip, is_approved) VALUES (:filename, :hash, :ip, 1)");
+                    $stmt->bindValue(':filename', $newFilename, SQLITE3_TEXT);
+                    $stmt->bindValue(':hash', $fileHash, SQLITE3_TEXT);
+                    $stmt->bindValue(':ip', $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', SQLITE3_TEXT);
+                    if ($stmt->execute()) {
+                        $memeId = $db->lastInsertRowID();
+
+                        // Initialize rating history
+                        updateRatingHistory($db, $memeId, 1200); // Początkowy rating = 1200
+                        
+                        $uploadedCount++;
+                    } else {
+                        if (defined('R2_ENABLED') && R2_ENABLED) {
+                            r2_delete($newFilename);
+                        } else {
+                            unlink($destination); // Delete if DB failed
+                        }
+                        $errors[] = "Błąd bazy danych dla pliku: " . htmlspecialchars($fileName);
+                    }
+                }
+            } else {
+                $errors[] = "Nie udało się zapisać pliku: " . htmlspecialchars($fileName);
             }
-        } else {
-            $errors[] = "Nie udało się zapisać pliku: " . htmlspecialchars($fileName);
         }
 
-    }
-
-    if ($uploadedCount > 0) {
-        $message = '<div style="color: #22c55e; margin-bottom: 1rem;">Pomyślnie dodano ' . $uploadedCount . ' memów! Będą widoczne po zatwierdzeniu przez admina.</div>';
-    }
-    if (!empty($errors)) {
-        $message .= '<div style="color: #ef4444; margin-bottom: 1rem;">' . implode('<br>', $errors) . '</div>';
+        if ($uploadedCount > 0) {
+            $message = '<div style="color: #22c55e; margin-bottom: 1rem;">Pomyślnie dodano ' . $uploadedCount . ' memów! Zostały one automatycznie zatwierdzone.</div>';
+        }
+        if (!empty($errors)) {
+            $message .= '<div style="color: #ef4444; margin-bottom: 1rem;">' . implode('<br>', $errors) . '</div>';
+        }
     }
 }
 ?>
@@ -135,34 +147,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['meme_image'])) {
     </header>
 
     <main>
-        <form class="upload-box" id="upload-form" method="post" enctype="multipart/form-data">
-            <?php echo $message; ?>
-            
-            <div id="drop-zone">
-                <i class="fas fa-cloud-upload-alt" style="font-size: 4rem; color: var(--accent-secondary); margin-bottom: 1rem; transition: transform 0.3s;"></i>
-                <h3 style="margin-bottom: 0.5rem;">Przeciągnij i upuść</h3>
-                <p style="opacity: 0.6; margin-bottom: 1.5rem;">lub wybierz pliki (JPG, PNG, GIF)</p>
+        <?php if (!$is_admin): ?>
+            <div class="upload-box" style="text-align: center; padding: 3rem;">
+                <i class="fas fa-lock" style="font-size: 4rem; color: var(--danger); margin-bottom: 1.5rem;"></i>
+                <h2 style="margin-bottom: 1rem;">Dostęp Zablokowany</h2>
+                <p style="opacity: 0.8; margin-bottom: 2rem; line-height: 1.6;">
+                    Wysyłanie nowych memów przez gości zostało wyłączone. <br>
+                    Tylko zalogowani administratorzy mogą dodawać nowe pliki do systemu.
+                </p>
+                <a href="admin.php" class="btn" style="display: inline-flex; justify-content: center; align-items: center; gap: 0.5rem; margin: 0 auto; padding: 0.75rem 2rem;">
+                    <i class="fas fa-sign-in-alt"></i> Zaloguj się jako Admin
+                </a>
+            </div>
+        <?php else: ?>
+            <form class="upload-box" id="upload-form" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                <?php echo $message; ?>
                 
-                <label for="meme-upload" class="custom-file-upload">
-                    <i class="fas fa-folder-open"></i> Wybierz z dysku
-                </label>
-                <input id="meme-upload" name="meme_image[]" type="file" accept="image/*" multiple required onchange="handleFiles(this.files)">
-            </div>
+                <div id="drop-zone">
+                    <i class="fas fa-cloud-upload-alt" style="font-size: 4rem; color: var(--accent-secondary); margin-bottom: 1rem; transition: transform 0.3s;"></i>
+                    <h3 style="margin-bottom: 0.5rem;">Przeciągnij i upuść</h3>
+                    <p style="opacity: 0.6; margin-bottom: 1.5rem;">lub wybierz pliki (JPG, PNG, GIF, WEBP)</p>
+                    
+                    <label for="meme-upload" class="custom-file-upload">
+                        <i class="fas fa-folder-open"></i> Wybierz z dysku
+                    </label>
+                    <input id="meme-upload" name="meme_image[]" type="file" accept="image/*" multiple required onchange="handleFiles(this.files)">
+                </div>
 
-            <div class="progress-container" id="progress-container">
-                <div class="progress-bar" id="progress-bar"></div>
-            </div>
+                <div class="progress-container" id="progress-container">
+                    <div class="progress-bar" id="progress-bar"></div>
+                </div>
 
-            <div id="preview-container" style="display: none;">
-                <p style="margin-top: 1.5rem; text-align: left; opacity: 0.8; font-size: 0.9rem;">Wybrane pliki:</p>
-                <div class="preview-grid" id="previews-grid"></div>
-            </div>
+                <div id="preview-container" style="display: none;">
+                    <p style="margin-top: 1.5rem; text-align: left; opacity: 0.8; font-size: 0.9rem;">Wybrane pliki:</p>
+                    <div class="preview-grid" id="previews-grid"></div>
+                </div>
 
-            <br>
-            <button type="submit" class="btn" id="submit-btn" style="width: 100%; justify-content: center; display: none;">
-                <i class="fas fa-paper-plane"></i> Wyślij Memy
-            </button>
-        </form>
+                <br>
+                <button type="submit" class="btn" id="submit-btn" style="width: 100%; justify-content: center; display: none;">
+                    <i class="fas fa-paper-plane"></i> Wyślij Memy
+                </button>
+            </form>
+        <?php endif; ?>
     </main>
 
     <footer>

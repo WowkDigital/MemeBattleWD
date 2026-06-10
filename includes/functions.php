@@ -296,4 +296,64 @@ function getMemeUrl($filename) {
     }
     return 'meme/' . $filename;
 }
+
+/**
+ * Waliduje czy przesłany plik jest bezpiecznym obrazkiem.
+ * Zapobiega atakom typu Unrestricted File Upload / Remote Code Execution (RCE).
+ */
+function validateUploadedImage($fileTmp, $fileName) {
+    if (!file_exists($fileTmp)) {
+        return ['success' => false, 'error' => 'Plik tymczasowy nie istnieje.'];
+    }
+    
+    // 1. Sprawdzenie rozszerzenia (whitelist)
+    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+    $allowedExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    if (!in_array($ext, $allowedExts)) {
+        return ['success' => false, 'error' => 'Niedozwolone rozszerzenie pliku. Dozwolone: ' . implode(', ', $allowedExts)];
+    }
+    
+    // 2. Sprawdzenie typu MIME po stronie serwera
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    $detectedMime = false;
+    if (function_exists('mime_content_type')) {
+        $detectedMime = mime_content_type($fileTmp);
+    }
+    
+    if (!$detectedMime) {
+        $imgInfo = @getimagesize($fileTmp);
+        if ($imgInfo) {
+            $detectedMime = $imgInfo['mime'];
+        }
+    }
+    
+    if (!$detectedMime || !in_array($detectedMime, $allowedMimes)) {
+        return ['success' => false, 'error' => 'Nieprawidłowy lub niebezpieczny typ zawartości pliku (MIME).'];
+    }
+    
+    // 3. Dopasowanie rozszerzenia do typu MIME (zapobiega podszywaniu się pod inne rozszerzenia)
+    $mimeToExt = [
+        'image/jpeg' => ['jpg', 'jpeg'],
+        'image/png' => ['png'],
+        'image/gif' => ['gif'],
+        'image/webp' => ['webp']
+    ];
+    
+    if (!isset($mimeToExt[$detectedMime]) || !in_array($ext, $mimeToExt[$detectedMime])) {
+        // Wymuś bezpieczne rozszerzenie na podstawie faktycznego MIME
+        $map = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp'
+        ];
+        $ext = $map[$detectedMime];
+    }
+    
+    return [
+        'success' => true,
+        'ext' => $ext,
+        'mime' => $detectedMime
+    ];
+}
 ?>

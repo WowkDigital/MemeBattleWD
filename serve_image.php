@@ -18,6 +18,18 @@ $filename = basename($filename);
 if (defined('R2_ENABLED') && R2_ENABLED) {
     if ($filename) {
         $url = getMemeUrl($filename);
+        
+        // Keszowanie samego przekierowania 302 w przeglądarce
+        if (defined('R2_PUBLIC_URL') && R2_PUBLIC_URL !== '') {
+            // Stała domena - keszujemy na rok
+            header('Cache-Control: public, max-age=31536000, immutable');
+            header('Expires: ' . gmdate('D, d M Y H:i:s \G\M\T', time() + 31536000));
+        } else {
+            // Pre-signed URL - keszujemy maksymalnie 1 godzinę, aby zapobiec wygaśnięciu podpisu w pamięci podręcznej przeglądarki
+            header('Cache-Control: public, max-age=3600');
+            header('Expires: ' . gmdate('D, d M Y H:i:s \G\M\T', time() + 3600));
+        }
+        
         header("Location: " . $url, true, 302);
         exit;
     }

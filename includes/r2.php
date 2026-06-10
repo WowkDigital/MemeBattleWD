@@ -55,10 +55,11 @@ class R2Client {
         $payloadHash = hash('sha256', $content);
 
         $headers = [
+            'cache-control' => 'public, max-age=31536000, immutable',
+            'content-type' => $mimeType,
             'host' => $this->getHost(),
             'x-amz-content-sha256' => $payloadHash,
             'x-amz-date' => $date,
-            'content-type' => $mimeType,
         ];
 
         // Sort headers alphabetically by key

@@ -3,3 +3,5 @@ memes.db
 /sessions/
 /meme/*
 !/meme/.gitkeep
+_deploy_tmp/
+app.tar.gz

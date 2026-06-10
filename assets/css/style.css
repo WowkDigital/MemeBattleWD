@@ -133,7 +133,6 @@ nav i {
 }
 
 .meme-card:hover {
-    transform: translateY(-5px);
     border-color: rgba(139, 92, 246, 0.5);
     box-shadow: var(--hover-glow);
 }

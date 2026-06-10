@@ -161,102 +161,104 @@ if (isset($_SESSION['last_vote'])) {
                 Wybierz mema, który jest śmieszniejszy/lepszy. Twój głos wpływa na ranking globalny!
             </p>
 
-            <?php if ($lastVoteData): ?>
-            <div class="last-vote-container">
-                <h3 class="last-vote-title">
-                    <i class="fas fa-history"></i> Ostatnie Głosowanie
-                </h3>
-                
-                <div class="lv-grid">
-                    <!-- Zwycięzca -->
-                    <div class="lv-card winner">
-                        <div class="lv-img-wrapper" onclick="openModal('serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['winner']['filename']); ?>', <?php echo $lastVoteData['winner']['id']; ?>)">
-                            <img src="serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['winner']['filename']); ?>" alt="Winner">
-                            <div class="lv-img-overlay">
-                                <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
+            <div id="last-vote-wrapper">
+                <?php if ($lastVoteData): ?>
+                <div class="last-vote-container">
+                    <h3 class="last-vote-title">
+                        <i class="fas fa-history"></i> Ostatnie Głosowanie
+                    </h3>
+                    
+                    <div class="lv-grid">
+                        <!-- Zwycięzca -->
+                        <div class="lv-card winner">
+                            <div class="lv-img-wrapper" onclick="openModal('serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['winner']['filename']); ?>', <?php echo $lastVoteData['winner']['id']; ?>)">
+                                <img src="serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['winner']['filename']); ?>" alt="Winner">
+                                <div class="lv-img-overlay">
+                                    <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
+                                </div>
+                            </div>
+                            <div class="lv-stats">
+                                <?php $wTotal = $lastVoteData['winner']['wins'] + $lastVoteData['winner']['losses']; ?>
+                                <div style="color: var(--success); font-weight: bold; margin-bottom: 0.2rem;">
+                                    <i class="fas fa-trophy"></i> ZWYCIĘZCA
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Meme ID</span>
+                                    <span class="lv-value">#<?php echo $lastVoteData['winner']['id']; ?></span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Liczba głosów</span>
+                                    <span class="lv-value"><?php echo $wTotal; ?></span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Global Win Rate</span>
+                                    <span class="lv-value">
+                                        <?php 
+                                            echo $wTotal > 0 ? round(($lastVoteData['winner']['wins'] / $wTotal) * 100, 1) . '%' : '0%';
+                                        ?>
+                                    </span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Vs Przegrany</span>
+                                    <span class="lv-value" style="color: var(--success);">
+                                        <?php 
+                                            $totalVS = $lastVoteData['stats']['total'];
+                                            $winRateVS = $totalVS > 0 ? round(($lastVoteData['stats']['wins_a'] / $totalVS) * 100, 1) : 0;
+                                            echo $winRateVS . '%';
+                                        ?>
+                                    </span>
+                                </div>
                             </div>
                         </div>
-                        <div class="lv-stats">
-                            <?php $wTotal = $lastVoteData['winner']['wins'] + $lastVoteData['winner']['losses']; ?>
-                            <div style="color: var(--success); font-weight: bold; margin-bottom: 0.2rem;">
-                                <i class="fas fa-trophy"></i> ZWYCIĘZCA
+    
+                        <!-- Przegrany -->
+                        <div class="lv-card loser">
+                            <div class="lv-img-wrapper" onclick="openModal('serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['loser']['filename']); ?>', <?php echo $lastVoteData['loser']['id']; ?>)">
+                                <img src="serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['loser']['filename']); ?>" alt="Loser">
+                                <div class="lv-img-overlay">
+                                    <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
+                                </div>
                             </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Meme ID</span>
-                                <span class="lv-value">#<?php echo $lastVoteData['winner']['id']; ?></span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Liczba głosów</span>
-                                <span class="lv-value"><?php echo $wTotal; ?></span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Global Win Rate</span>
-                                <span class="lv-value">
-                                    <?php 
-                                        echo $wTotal > 0 ? round(($lastVoteData['winner']['wins'] / $wTotal) * 100, 1) . '%' : '0%';
-                                    ?>
-                                </span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Vs Przegrany</span>
-                                <span class="lv-value" style="color: var(--success);">
-                                    <?php 
-                                        $totalVS = $lastVoteData['stats']['total'];
-                                        $winRateVS = $totalVS > 0 ? round(($lastVoteData['stats']['wins_a'] / $totalVS) * 100, 1) : 0;
-                                        echo $winRateVS . '%';
-                                    ?>
-                                </span>
+                            <div class="lv-stats">
+                                <?php $lTotal = $lastVoteData['loser']['wins'] + $lastVoteData['loser']['losses']; ?>
+                                <div style="color: var(--danger); font-weight: bold; margin-bottom: 0.2rem;">
+                                    <i class="fas fa-times-circle"></i> PRZEGRANY
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Meme ID</span>
+                                    <span class="lv-value">#<?php echo $lastVoteData['loser']['id']; ?></span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Liczba głosów</span>
+                                    <span class="lv-value"><?php echo $lTotal; ?></span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Global Win Rate</span>
+                                    <span class="lv-value">
+                                        <?php 
+                                            echo $lTotal > 0 ? round(($lastVoteData['loser']['wins'] / $lTotal) * 100, 1) . '%' : '0%';
+                                        ?>
+                                    </span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Vs Zwycięzca</span>
+                                    <span class="lv-value" style="color: var(--danger);">
+                                        <?php 
+                                            $lossRateVS = $totalVS > 0 ? round(($lastVoteData['stats']['wins_b'] / $totalVS) * 100, 1) : 0;
+                                            echo $lossRateVS . '%';
+                                        ?>
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>
-
-                    <!-- Przegrany -->
-                    <div class="lv-card loser">
-                        <div class="lv-img-wrapper" onclick="openModal('serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['loser']['filename']); ?>', <?php echo $lastVoteData['loser']['id']; ?>)">
-                            <img src="serve_image.php?f=<?php echo htmlspecialchars($lastVoteData['loser']['filename']); ?>" alt="Loser">
-                            <div class="lv-img-overlay">
-                                <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
-                            </div>
-                        </div>
-                        <div class="lv-stats">
-                            <?php $lTotal = $lastVoteData['loser']['wins'] + $lastVoteData['loser']['losses']; ?>
-                            <div style="color: var(--danger); font-weight: bold; margin-bottom: 0.2rem;">
-                                <i class="fas fa-times-circle"></i> PRZEGRANY
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Meme ID</span>
-                                <span class="lv-value">#<?php echo $lastVoteData['loser']['id']; ?></span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Liczba głosów</span>
-                                <span class="lv-value"><?php echo $lTotal; ?></span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Global Win Rate</span>
-                                <span class="lv-value">
-                                    <?php 
-                                        echo $lTotal > 0 ? round(($lastVoteData['loser']['wins'] / $lTotal) * 100, 1) . '%' : '0%';
-                                    ?>
-                                </span>
-                            </div>
-                            <div class="lv-stat-row">
-                                <span class="lv-label">Vs Zwycięzca</span>
-                                <span class="lv-value" style="color: var(--danger);">
-                                    <?php 
-                                        $lossRateVS = $totalVS > 0 ? round(($lastVoteData['stats']['wins_b'] / $totalVS) * 100, 1) : 0;
-                                        echo $lossRateVS . '%';
-                                    ?>
-                                </span>
-                            </div>
-                        </div>
+    
+                    <div style="width: 100%; text-align: center; margin-top: 1rem; opacity: 0.6; font-size: 0.85rem;">
+                        Łącznie pojedynków tej pary: <strong><?php echo $lastVoteData['stats']['total']; ?></strong>
                     </div>
                 </div>
-
-                <div style="width: 100%; text-align: center; margin-top: 1rem; opacity: 0.6; font-size: 0.85rem;">
-                    Łącznie pojedynków tej pary: <strong><?php echo $lastVoteData['stats']['total']; ?></strong>
-                </div>
+                <?php endif; ?>
             </div>
-            <?php endif; ?>
 
         <?php else: ?>
             <div style="text-align: center; padding: 3rem;">
@@ -277,6 +279,246 @@ if (isset($_SESSION['last_vote'])) {
 
     <script>
         let pendingTagClicks = 0;
+        let nextPair = null;
+        let isPreloading = false;
+        let preloadPromise = null;
+
+        // Function to preload a new pair of memes
+        async function fetchNextPair() {
+            if (isPreloading) return preloadPromise;
+            isPreloading = true;
+            preloadPromise = (async () => {
+                try {
+                    const response = await fetch('vote.php?action=get_pair');
+                    const data = await response.json();
+                    if (data.success && data.pair) {
+                        nextPair = data.pair;
+                        // Preload images to browser cache so they appear instantly
+                        const img1 = new Image();
+                        img1.src = nextPair[0].image_url;
+                        const img2 = new Image();
+                        img2.src = nextPair[1].image_url;
+                    }
+                } catch (e) {
+                    console.error('Failed to preload next pair', e);
+                } finally {
+                    isPreloading = false;
+                }
+            })();
+            return preloadPromise;
+        }
+
+        // Start preloading the first background pair immediately after load
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchNextPair();
+
+            // Set up skip button intercept
+            const skipBtn = document.querySelector('.skip-btn');
+            if (skipBtn) {
+                skipBtn.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    
+                    const cards = document.querySelectorAll('.meme-card');
+                    cards.forEach(card => card.style.pointerEvents = 'none');
+                    
+                    if (!nextPair) {
+                        await fetchNextPair();
+                    }
+                    
+                    if (nextPair) {
+                        const currentPair = nextPair;
+                        nextPair = null;
+                        renderPair(currentPair);
+                        fetchNextPair(); // preload next in background
+                    } else {
+                        window.location.reload();
+                    }
+                });
+            }
+        });
+
+        function createTagButton(memeId, tagName, count, isActive) {
+            const btn = document.createElement('button');
+            btn.className = `tag-btn tag-${tagName.toLowerCase()} ${isActive ? 'active' : ''}`;
+            btn.setAttribute('onclick', `handleTagClick(event, ${memeId}, '${tagName}')`);
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'tag-name';
+            nameSpan.textContent = tagName;
+            
+            const countSpan = document.createElement('span');
+            countSpan.className = 'tag-count';
+            countSpan.textContent = count;
+            
+            btn.appendChild(nameSpan);
+            btn.appendChild(countSpan);
+            return btn;
+        }
+
+        function renderPair(pair) {
+            if (!pair || pair.length < 2) return;
+            
+            const cards = document.querySelectorAll('.meme-card');
+            if (cards.length < 2) return;
+            
+            const memeA = pair[0];
+            const memeB = pair[1];
+            
+            // Update Card A
+            const cardA = cards[0];
+            cardA.setAttribute('onclick', `handleVote(this, ${memeA.id}, ${memeB.id})`);
+            cardA.querySelector('img').src = memeA.image_url;
+            
+            const zoomA = cardA.querySelector('.zoom-btn');
+            if (zoomA) {
+                zoomA.setAttribute('onclick', `event.stopPropagation(); openModal('${memeA.image_url}', ${memeA.id})`);
+            }
+            
+            const adminFormA = cardA.querySelector('form');
+            if (adminFormA) {
+                const inputA = adminFormA.querySelector('input[name="delete_meme_id"]');
+                if (inputA) inputA.value = memeA.id;
+            }
+            
+            // Rebuild tags for A
+            const tagsDivA = cardA.querySelector('.meme-tags');
+            if (tagsDivA) {
+                tagsDivA.innerHTML = '';
+                for (const [tagName, count] of Object.entries(memeA.tags)) {
+                    tagsDivA.appendChild(createTagButton(memeA.id, tagName, count, false));
+                }
+            }
+            
+            // Update Card B
+            const cardB = cards[1];
+            cardB.setAttribute('onclick', `handleVote(this, ${memeB.id}, ${memeA.id})`);
+            cardB.querySelector('img').src = memeB.image_url;
+            
+            const zoomB = cardB.querySelector('.zoom-btn');
+            if (zoomB) {
+                zoomB.setAttribute('onclick', `event.stopPropagation(); openModal('${memeB.image_url}', ${memeB.id})`);
+            }
+            
+            const adminFormB = cardB.querySelector('form');
+            if (adminFormB) {
+                const inputB = adminFormB.querySelector('input[name="delete_meme_id"]');
+                if (inputB) inputB.value = memeB.id;
+            }
+            
+            // Rebuild tags for B
+            const tagsDivB = cardB.querySelector('.meme-tags');
+            if (tagsDivB) {
+                tagsDivB.innerHTML = '';
+                for (const [tagName, count] of Object.entries(memeB.tags)) {
+                    tagsDivB.appendChild(createTagButton(memeB.id, tagName, count, false));
+                }
+            }
+            
+            // Remove overlays
+            document.querySelectorAll('.stats-overlay').forEach(el => el.remove());
+            
+            // Restore scale and border
+            cards.forEach(card => {
+                card.style.transform = '';
+                card.style.borderColor = '';
+                card.style.pointerEvents = 'auto';
+            });
+        }
+
+        function updateLastVoteSection(lastVote) {
+            const wrapper = document.getElementById('last-vote-wrapper');
+            if (!wrapper || !lastVote) return;
+            
+            const winner = lastVote.winner;
+            const loser = lastVote.loser;
+            const stats = lastVote.stats;
+            
+            const wTotal = winner.wins + winner.losses;
+            const wRate = wTotal > 0 ? ((winner.wins / wTotal) * 100).toFixed(1) : '0';
+            
+            const lTotal = loser.wins + loser.losses;
+            const lRate = lTotal > 0 ? ((loser.wins / lTotal) * 100).toFixed(1) : '0';
+            
+            const totalVS = stats.total;
+            const winRateVS = totalVS > 0 ? ((stats.wins_a / totalVS) * 100).toFixed(1) : '0';
+            const lossRateVS = totalVS > 0 ? ((stats.wins_b / totalVS) * 100).toFixed(1) : '0';
+            
+            wrapper.innerHTML = `
+                <div class="last-vote-container">
+                    <h3 class="last-vote-title">
+                        <i class="fas fa-history"></i> Ostatnie Głosowanie
+                    </h3>
+                    
+                    <div class="lv-grid">
+                        <!-- Zwycięzca -->
+                        <div class="lv-card winner">
+                            <div class="lv-img-wrapper" onclick="openModal('${winner.image_url}', ${winner.id})">
+                                <img src="${winner.image_url}" alt="Winner">
+                                <div class="lv-img-overlay">
+                                    <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
+                                </div>
+                            </div>
+                            <div class="lv-stats">
+                                <div style="color: var(--success); font-weight: bold; margin-bottom: 0.2rem;">
+                                    <i class="fas fa-trophy"></i> ZWYCIĘZCA
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Meme ID</span>
+                                    <span class="lv-value">#${winner.id}</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Liczba głosów</span>
+                                    <span class="lv-value">${wTotal}</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Global Win Rate</span>
+                                    <span class="lv-value">${wRate}%</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Vs Przegrany</span>
+                                    <span class="lv-value" style="color: var(--success);">${winRateVS}%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Przegrany -->
+                        <div class="lv-card loser">
+                            <div class="lv-img-wrapper" onclick="openModal('${loser.image_url}', ${loser.id})">
+                                <img src="${loser.image_url}" alt="Loser">
+                                <div class="lv-img-overlay">
+                                    <i class="fas fa-search-plus" style="font-size: 1.5rem; color: white;"></i>
+                                </div>
+                            </div>
+                            <div class="lv-stats">
+                                <div style="color: var(--danger); font-weight: bold; margin-bottom: 0.2rem;">
+                                    <i class="fas fa-times-circle"></i> PRZEGRANY
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Meme ID</span>
+                                    <span class="lv-value">#${loser.id}</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Liczba głosów</span>
+                                    <span class="lv-value">${lTotal}</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Global Win Rate</span>
+                                    <span class="lv-value">${lRate}%</span>
+                                </div>
+                                <div class="lv-stat-row">
+                                    <span class="lv-label">Vs Zwycięzca</span>
+                                    <span class="lv-value" style="color: var(--danger);">${lossRateVS}%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="width: 100%; text-align: center; margin-top: 1rem; opacity: 0.6; font-size: 0.85rem;">
+                        Łącznie pojedynków tej pary: <strong>${totalVS}</strong>
+                    </div>
+                </div>
+            `;
+        }
 
         async function handleTagClick(event, memeId, tagName) {
             event.stopPropagation();
@@ -343,9 +585,23 @@ if (isset($_SESSION['last_vote'])) {
                     overlay.offsetHeight;
                     overlay.classList.add('show');
                     
+                    if (!nextPair) {
+                        await fetchNextPair();
+                    }
+                    
                     setTimeout(() => {
-                        window.location.reload();
-                    }, 600);
+                        if (nextPair) {
+                            const currentPair = nextPair;
+                            nextPair = null;
+                            renderPair(currentPair);
+                            if (data.last_vote) {
+                                updateLastVoteSection(data.last_vote);
+                            }
+                            fetchNextPair(); // preload next in background
+                        } else {
+                            window.location.reload();
+                        }
+                    }, 800);
                 } else {
                     window.location.reload();
                 }

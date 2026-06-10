@@ -2,6 +2,33 @@
 require_once 'includes/db.php';
 require_once 'includes/functions.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// Handle fetching a new pair via AJAX
+if (isset($_GET['action']) && $_GET['action'] === 'get_pair') {
+    $pair = getRandomPair($db);
+    if ($pair) {
+        $dataPair = [];
+        foreach ($pair as $m) {
+            $dataPair[] = [
+                'id' => $m['id'],
+                'filename' => $m['filename'],
+                'image_url' => 'serve_image.php?f=' . rawurlencode($m['filename']),
+                'tags' => getMemeTags($db, $m['id'])
+            ];
+        }
+        header('Content-Type: application/json');
+        echo json_encode(['success' => true, 'pair' => $dataPair]);
+        exit;
+    } else {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'No memes found']);
+        exit;
+    }
+}
+
 // Handle Tag Click
 if (isset($_GET['tag_click'])) {
     if (session_status() === PHP_SESSION_NONE) session_start();
@@ -112,11 +139,33 @@ if ($resWinner && $resLoser) {
         $totalGames = ($resWinner['wins'] + 1) + $resWinner['losses'];
         $winRate = round((($resWinner['wins'] + 1) / $totalGames) * 100, 1);
         
+        $fetchStmt = $db->prepare('SELECT id, filename, wins, losses, rating FROM memes WHERE id = :id');
+        $fetchStmt->bindValue(':id', $winnerId, SQLITE3_INTEGER);
+        $winnerRow = $fetchStmt->execute()->fetchArray(SQLITE3_ASSOC);
+        
+        $fetchStmt->reset();
+        $fetchStmt->bindValue(':id', $loserId, SQLITE3_INTEGER);
+        $loserRow = $fetchStmt->execute()->fetchArray(SQLITE3_ASSOC);
+        
+        if ($winnerRow) {
+            $winnerRow['image_url'] = 'serve_image.php?f=' . htmlspecialchars($winnerRow['filename']);
+        }
+        if ($loserRow) {
+            $loserRow['image_url'] = 'serve_image.php?f=' . htmlspecialchars($loserRow['filename']);
+        }
+        
+        $headToHead = getHeadToHeadStats($db, $winnerId, $loserId);
+        
         header('Content-Type: application/json');
         echo json_encode([
             'success' => true,
             'new_rating' => $newRatingW,
-            'win_rate' => $winRate
+            'win_rate' => $winRate,
+            'last_vote' => [
+                'winner' => $winnerRow,
+                'loser' => $loserRow,
+                'stats' => $headToHead
+            ]
         ]);
         exit;
     }

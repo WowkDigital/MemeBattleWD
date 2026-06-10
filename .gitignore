@@ -1,0 +1,5 @@
+.env
+memes.db
+/sessions/
+/meme/*
+!/meme/.gitkeep

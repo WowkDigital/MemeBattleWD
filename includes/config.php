@@ -1,29 +1,57 @@
 <?php
 // includes/config.php
 
+// Wczytaj plik .env jeśli istnieje
+$envPath = dirname(__DIR__) . '/.env';
+if (file_exists($envPath)) {
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    foreach ($lines as $line) {
+        $line = trim($line);
+        // Pomiń komentarze i puste linie
+        if (strpos($line, '#') === 0 || empty($line)) {
+            continue;
+        }
+
+        // Podział na klucz i wartość (pierwszy znak '=')
+        $parts = explode('=', $line, 2);
+        if (count($parts) === 2) {
+            $key = trim($parts[0]);
+            $value = trim($parts[1]);
+            
+            // Usuń cudzysłowy/apostrofy jeśli występują
+            if (preg_match('/^["\'](.*)["\']$/', $value, $matches)) {
+                $value = $matches[1];
+            }
+            
+            putenv("{$key}={$value}");
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+        }
+    }
+}
+
 /**
- * Cloudflare R2 Object Storage Configuration
+ * Konfiguracja Cloudflare R2 Object Storage
  */
 
-// Enable/Disable Cloudflare R2 integration
-define('R2_ENABLED', false);
+// Włącz/Wyłącz integrację z R2 (parsowanie jako bool)
+$r2Enabled = isset($_ENV['R2_ENABLED']) ? filter_var($_ENV['R2_ENABLED'], FILTER_VALIDATE_BOOLEAN) : true;
+define('R2_ENABLED', $r2Enabled);
 
-// Cloudflare Account ID (found in the Cloudflare Dashboard URL, e.g., 'a1b2c3d4e5f6g7h8i9j0')
-define('R2_ACCOUNT_ID', '');
+// Identyfikator konta Cloudflare R2
+define('R2_ACCOUNT_ID', $_ENV['R2_ACCOUNT_ID'] ?? 'f64750601b0a657b009230d2bb3444ef');
 
 // R2 API Access Key ID
-define('R2_ACCESS_KEY_ID', '');
+define('R2_ACCESS_KEY_ID', $_ENV['R2_ACCESS_KEY_ID'] ?? '');
 
 // R2 API Secret Access Key
-define('R2_SECRET_ACCESS_KEY', '');
+define('R2_SECRET_ACCESS_KEY', $_ENV['R2_SECRET_ACCESS_KEY'] ?? '');
 
-// R2 Bucket Name
-define('R2_BUCKET_NAME', '');
+// Nazwa kubełka R2
+define('R2_BUCKET_NAME', $_ENV['R2_BUCKET_NAME'] ?? 'meme-elo');
 
-// Public R2 Bucket URL or Custom Domain (e.g. https://pub-123456789.r2.dev or https://memes.yourdomain.com)
-// If set, image requests will be redirected to this domain directly (much faster and saves server bandwidth).
-// If left empty, a pre-signed URL will be generated automatically.
-define('R2_PUBLIC_URL', '');
+// Publiczny URL kubełka lub własna domena
+define('R2_PUBLIC_URL', $_ENV['R2_PUBLIC_URL'] ?? '');
 
-// Region for Cloudflare R2 (defaults to 'auto')
-define('R2_REGION', 'auto');
+// Region R2 (domyślnie 'auto')
+define('R2_REGION', $_ENV['R2_REGION'] ?? 'auto');

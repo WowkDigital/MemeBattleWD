@@ -111,10 +111,17 @@ class R2Client {
         }
         $httpHeaders[] = 'Authorization: ' . $authHeader;
         curl_setopt($ch, CURLOPT_HTTPHEADER, $httpHeaders);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // Set to false for local/Windows environments without CA certificates
 
         $response = curl_exec($ch);
+        if ($response === false) {
+            error_log("R2Client Curl error: " . curl_error($ch));
+        }
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($httpCode < 200 || $httpCode >= 300) {
+            error_log("R2Client HTTP Code: " . $httpCode);
+            error_log("R2Client Response: " . $response);
+        }
         curl_close($ch);
 
         return ($httpCode >= 200 && $httpCode < 300);
@@ -190,7 +197,7 @@ class R2Client {
         }
         $httpHeaders[] = 'Authorization: ' . $authHeader;
         curl_setopt($ch, CURLOPT_HTTPHEADER, $httpHeaders);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // Set to false for local/Windows environments without CA certificates
 
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

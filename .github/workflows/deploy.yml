@@ -1,0 +1,36 @@
+name: Deploy Website
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  web-deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v4
+      
+    - name: Sync files via SFTP
+      uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      with:
+        server: wowkdigital.ssh.dhosting.pl
+        username: wowkdigital
+        password: ${{ secrets.FTP_PASSWORD }}
+        port: 22
+        protocol: sftp
+        local-dir: ./
+        server-dir: ./meme.wowkdigitalx.pl/public_html/
+        exclude: |
+          **/.git*
+          **/.git*/**
+          **/node_modules/**
+          **/_deploy_tmp/**
+          memes.db
+          memes.db-journal
+          .env
+          meme/**
+          sessions/**
+          run.bat

@@ -267,10 +267,24 @@ function renderFooter() {
     <?php
 }
 /**
+ * Pobiera listę wszystkich dostępnych tagów z bazy danych
+ */
+function getAllTags($db) {
+    $tags = [];
+    $res = $db->query("SELECT name FROM tags ORDER BY name ASC");
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
+            $tags[] = $row['name'];
+        }
+    }
+    return $tags;
+}
+
+/**
  * Pobiera tagi dla danego mema i ich liczniki
  */
 function getMemeTags($db, $memeId) {
-    $tags = ['XD', 'IT', 'Culture', 'PL'];
+    $tags = getAllTags($db);
     $stmt = $db->prepare("SELECT tag_name, click_count FROM meme_tags WHERE meme_id = :id");
     $stmt->bindValue(':id', $memeId, SQLITE3_INTEGER);
     $res = $stmt->execute();
@@ -281,10 +295,13 @@ function getMemeTags($db, $memeId) {
     }
     
     while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-        $result[$row['tag_name']] = $row['click_count'];
+        if (isset($result[$row['tag_name']])) {
+            $result[$row['tag_name']] = $row['click_count'];
+        }
     }
     return $result;
 }
+
 
 /**
  * Helper to get the R2Client instance (singleton)

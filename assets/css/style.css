@@ -186,6 +186,10 @@ nav i {
     box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
 }
 
+.tag-btn.active:not(.tag-xd):not(.tag-it):not(.tag-culture):not(.tag-pl) {
+    color: var(--accent-secondary);
+}
+
 /* Zoom Button */
 .zoom-btn {
     position: absolute;

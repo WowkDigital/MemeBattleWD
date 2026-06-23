@@ -35,7 +35,7 @@ if (isset($_GET['tag_click'])) {
     
     $memeId = (int)$_GET['meme_id'];
     $tagName = $_GET['tag_name'];
-    $allowedTags = ['XD', 'IT', 'Culture', 'PL'];
+    $allowedTags = getAllTags($db);
     
     if (in_array($tagName, $allowedTags)) {
         if (!isset($_SESSION['voted_tags'])) $_SESSION['voted_tags'] = [];

@@ -94,6 +94,41 @@ if (isset($_POST['approve_id']) && isset($_SESSION['is_admin']) && $_SESSION['is
     }
 }
 
+// Handle Tag Update
+if (isset($_POST['update_tag']) && isset($_SESSION['is_admin']) && $_SESSION['is_admin']) {
+    // CSRF Check
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        header('HTTP/1.1 403 Forbidden');
+        echo json_encode(['success' => false, 'message' => 'CSRF validation failed']);
+        exit;
+    }
+
+    $memeId = (int)$_POST['meme_id'];
+    $tagName = $_POST['tag_name'];
+    $clickCount = (int)$_POST['click_count'];
+    $allowedTags = getAllTags($db);
+
+    if (in_array($tagName, $allowedTags) && $clickCount >= 0) {
+        // Ensure record exists
+        $db->exec("INSERT OR IGNORE INTO meme_tags (meme_id, tag_name, click_count) VALUES ($memeId, '$tagName', 0)");
+        
+        // Update DB
+        $stmt = $db->prepare("UPDATE meme_tags SET click_count = :count WHERE meme_id = :mid AND tag_name = :tname");
+        $stmt->bindValue(':count', $clickCount, SQLITE3_INTEGER);
+        $stmt->bindValue(':mid', $memeId, SQLITE3_INTEGER);
+        $stmt->bindValue(':tname', $tagName, SQLITE3_TEXT);
+        $success = $stmt->execute();
+        
+        header('Content-Type: application/json');
+        echo json_encode(['success' => (bool)$success]);
+        exit;
+    } else {
+        header('HTTP/1.1 400 Bad Request');
+        echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
+        exit;
+    }
+}
+
 // Handle Load More
 if (isset($_GET['load_more']) && isset($_SESSION['is_admin']) && $_SESSION['is_admin']) {
     $offset = (int)$_GET['offset'];
@@ -106,6 +141,7 @@ if (isset($_GET['load_more']) && isset($_SESSION['is_admin']) && $_SESSION['is_a
     
     $memes = [];
     while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $row['tags'] = getMemeTags($db, $row['id']);
         $memes[] = $row;
     }
     
@@ -329,6 +365,8 @@ if ($is_admin) {
         <button id="mobile-menu-toggle" aria-label="Menu" style="background: none; border: none; color: white; font-size: 1.5rem; position: absolute; right: 1.5rem; top: 1.5rem; display: none; cursor: pointer;"><i class="fas fa-bars"></i></button>
         <nav id="main-nav">
             <a href="index.php"><i class="fas fa-home"></i> Strona Główna</a>
+            <a href="admin.php" class="active"><i class="fas fa-lock"></i> Panel Admina</a>
+            <a href="admin_tags.php"><i class="fas fa-tags"></i> Tagi</a>
             <a href="admin.php?logout=1"><i class="fas fa-sign-out-alt"></i> Wyloguj</a>
         </nav>
     </header>
@@ -366,6 +404,24 @@ if ($is_admin) {
                             <img src="serve_image.php?f=<?php echo htmlspecialchars($meme['filename']); ?>" alt="Meme" onclick="openModal('serve_image.php?f=<?php echo htmlspecialchars($meme['filename']); ?>', <?php echo $meme['id']; ?>)">
                             <div class="card-content">
                                 <p>ID: #<?php echo $meme['id']; ?></p>
+                                <div class="tag-editor" style="margin-top: 10px; border-top: 1px solid var(--glass-border); padding-top: 10px;">
+                                    <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted);">
+                                        <i class="fas fa-tags"></i> Tagi:
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                                        <?php 
+                                        $tags = getMemeTags($db, $meme['id']);
+                                        foreach ($tags as $tagName => $count): 
+                                        ?>
+                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                                <span class="tag-name tag-<?php echo strtolower($tagName); ?>" style="font-size: 0.8rem;"><?php echo $tagName; ?></span>
+                                                <input type="number" min="0" value="<?php echo $count; ?>" 
+                                                       style="width: 60px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); color: var(--text-color); border-radius: 4px; padding: 2px 5px; font-size: 0.75rem; text-align: center; transition: border-color 0.2s;" 
+                                                       onchange="updateMemeTag(<?php echo $meme['id']; ?>, '<?php echo $tagName; ?>', this)">
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
                             </div>
                             <div class="admin-actions">
                                 <button class="approve-btn" onclick="approveMeme(<?php echo $meme['id']; ?>)">
@@ -394,6 +450,24 @@ if ($is_admin) {
                             <div class="card-content">
                                 <p>ID: #<?php echo $meme['id']; ?></p>
                                 <p>Elo: <strong><?php echo $meme['rating']; ?></strong></p>
+                                <div class="tag-editor" style="margin-top: 10px; border-top: 1px solid var(--glass-border); padding-top: 10px;">
+                                    <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted);">
+                                        <i class="fas fa-tags"></i> Tagi:
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                                        <?php 
+                                        $tags = getMemeTags($db, $meme['id']);
+                                        foreach ($tags as $tagName => $count): 
+                                        ?>
+                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                                <span class="tag-name tag-<?php echo strtolower($tagName); ?>" style="font-size: 0.8rem;"><?php echo $tagName; ?></span>
+                                                <input type="number" min="0" value="<?php echo $count; ?>" 
+                                                       style="width: 60px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); color: var(--text-color); border-radius: 4px; padding: 2px 5px; font-size: 0.75rem; text-align: center; transition: border-color 0.2s;" 
+                                                       onchange="updateMemeTag(<?php echo $meme['id']; ?>, '<?php echo $tagName; ?>', this)">
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
                             </div>
                             <div class="admin-actions">
                                 <button class="delete-btn" onclick="deleteMeme(<?php echo $meme['id']; ?>)">
@@ -512,6 +586,58 @@ if ($is_admin) {
             } catch (e) { console.error(e); }
         }
 
+        async function updateMemeTag(memeId, tagName, inputElement) {
+            const originalValue = inputElement.defaultValue;
+            const newValue = parseInt(inputElement.value);
+            
+            if (isNaN(newValue) || newValue < 0) {
+                alert('Liczba kliknięć musi być liczbą większą lub równą 0.');
+                inputElement.value = originalValue;
+                return;
+            }
+            
+            // Visual indicator that it is saving
+            inputElement.style.borderColor = 'var(--accent-primary)';
+            
+            const formData = new FormData();
+            formData.append('update_tag', '1');
+            formData.append('meme_id', memeId);
+            formData.append('tag_name', tagName);
+            formData.append('click_count', newValue);
+            formData.append('csrf_token', '<?php echo $_SESSION['csrf_token']; ?>');
+            
+            try {
+                const response = await fetch('admin.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    inputElement.defaultValue = newValue;
+                    inputElement.style.borderColor = 'var(--success)';
+                    setTimeout(() => {
+                        inputElement.style.borderColor = 'var(--glass-border)';
+                    }, 1000);
+                } else {
+                    alert('Błąd podczas zapisywania tagu: ' + (data.message || 'Nieznany błąd'));
+                    inputElement.value = originalValue;
+                    inputElement.style.borderColor = 'var(--danger)';
+                    setTimeout(() => {
+                        inputElement.style.borderColor = 'var(--glass-border)';
+                    }, 1000);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Błąd połączenia.');
+                inputElement.value = originalValue;
+                inputElement.style.borderColor = 'var(--danger)';
+                setTimeout(() => {
+                    inputElement.style.borderColor = 'var(--glass-border)';
+                }, 1000);
+            }
+        }
+
         let currentOffset = 50;
         const limit = 50;
         let isLoading = false;
@@ -536,12 +662,35 @@ if ($is_admin) {
                         const card = document.createElement('div');
                         card.className = 'admin-card';
                         card.id = `meme-${meme.id}`;
+                        
+                        let tagsHtml = '';
+                        if (meme.tags) {
+                            for (const [tagName, count] of Object.entries(meme.tags)) {
+                                tagsHtml += `
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                        <span class="tag-name tag-${tagName.toLowerCase()}" style="font-size: 0.8rem;">${tagName}</span>
+                                        <input type="number" min="0" value="${count}" 
+                                               style="width: 60px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); color: var(--text-color); border-radius: 4px; padding: 2px 5px; font-size: 0.75rem; text-align: center; transition: border-color 0.2s;" 
+                                               onchange="updateMemeTag(${meme.id}, '${tagName}', this)">
+                                    </div>
+                                `;
+                            }
+                        }
+                        
                         card.innerHTML = `
                             <span class="status-badge status-approved">ok</span>
                             <img src="serve_image.php?f=${encodeURIComponent(meme.filename)}" alt="Meme" onclick="openModal('serve_image.php?f=${encodeURIComponent(meme.filename)}', ${meme.id})">
                             <div class="card-content">
                                 <p>ID: #${meme.id}</p>
                                 <p>Elo: <strong>${meme.rating}</strong></p>
+                                <div class="tag-editor" style="margin-top: 10px; border-top: 1px solid var(--glass-border); padding-top: 10px;">
+                                    <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted);">
+                                        <i class="fas fa-tags"></i> Tagi:
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                                        ${tagsHtml}
+                                    </div>
+                                </div>
                             </div>
                             <div class="admin-actions">
                                 <button class="delete-btn" onclick="deleteMeme(${meme.id})">

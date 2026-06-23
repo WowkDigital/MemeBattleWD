@@ -76,6 +76,22 @@ try {
     $db->exec("CREATE INDEX IF NOT EXISTS idx_rating_history_meme ON rating_history(meme_id)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_rating_history_date ON rating_history(recorded_at)");
 
+    // Create tags table
+    $db->exec("CREATE TABLE IF NOT EXISTS tags (
+        name TEXT PRIMARY KEY
+    )");
+
+    // Seed default tags if table is empty
+    $tagCount = $db->querySingle("SELECT COUNT(*) FROM tags");
+    if ($tagCount === 0) {
+        $defaultTags = ['XD', 'IT', 'Culture', 'PL'];
+        foreach ($defaultTags as $dt) {
+            $stmt = $db->prepare("INSERT OR IGNORE INTO tags (name) VALUES (:name)");
+            $stmt->bindValue(':name', $dt, SQLITE3_TEXT);
+            $stmt->execute();
+        }
+    }
+
     // Create meme_tags table
     $db->exec("CREATE TABLE IF NOT EXISTS meme_tags (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
